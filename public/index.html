@@ -329,7 +329,7 @@
     <div id="root"></div>
     <!-- Small, faint "last updated" stamp for the Host / Main screens (hidden on the Stream screen). The text between
          the markers is rewritten every time an update is published. -->
-    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Nov 21, 2026 8:37 PM PT<!--/VERSION--></div>
+    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 8, 2026 3:25 PM PT<!--/VERSION--></div>
 
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
@@ -1205,7 +1205,6 @@
             const [roomCode, setRoomCode] = useState('');
             const [shouldConnect, setShouldConnect] = useState(false);
             const [isConnected, setIsConnected] = useState(false);
-            const [socket, setSocket] = useState(null);
             const [showRoomSetup, setShowRoomSetup] = useState(false);
             const [showTestMode, setShowTestMode] = useState(false);
             const [testModeRound, setTestModeRound] = useState(7);
@@ -3901,7 +3900,7 @@
             const legacyClosestToQuestions = closestToSeries;
             // Bottoms Up / Shootout questions are assigned when the round starts (never a default 'first one' and never the bonus's question again)
             const shootoutQuestion = selectedShootoutQuestion || null;
-            // Tiebreaker uses the NEXT 5 questions (6-10), so it never repeats the bonus round's questions
+            // Tiebreaker uses the same shared Closest To list as the bonus round; closestToBase / closestToConsumed make sure a question is never reused
             const tieBreakerClosestToQuestions = closestToSeries;
             const tieBreakerShootoutQuestion = selectedTieBreakerShootoutQuestion || null;
             // Active Bottoms Up question - uses tiebreaker version for round 14
