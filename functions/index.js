@@ -1,4 +1,4 @@
-// Cloud Functions for Hometowns Trivia League: markQuestionUsed, verifyAdmin, readSheet.
+// Cloud Functions for Hometowns Trivia League (markQuestionUsed, verifyAdmin, readSheet).
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const { GoogleAuth } = require("google-auth-library");
