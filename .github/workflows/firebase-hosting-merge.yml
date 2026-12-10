@@ -19,3 +19,24 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMETOWNS_TRIVIA_LEAGUE }}
           channelId: live
           projectId: hometowns-trivia-league
+
+  # Deploys the Cloud Functions (verifyAdmin, readSheet, markQuestionUsed). This is a separate job and is
+  # allowed to fail, so a functions problem (for example a missing permission) can never block the website deploy.
+  deploy_functions:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install function dependencies
+        run: npm ci --prefix functions
+      - name: Deploy functions
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMETOWNS_TRIVIA_LEAGUE }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@latest deploy --only functions --project hometowns-trivia-league --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
