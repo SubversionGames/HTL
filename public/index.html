@@ -330,7 +330,7 @@
     <div id="root"></div>
     <!-- Small, faint "last updated" stamp for the Host / Main screens (hidden on the Stream screen). The text between
          the markers is rewritten every time an update is published. -->
-    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 10, 2026 2:09 PM PT<!--/VERSION--></div>
+    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 10, 2026 2:41 PM PT<!--/VERSION--></div>
 
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
@@ -1349,34 +1349,21 @@
 
             const imagePath = 'https://raw.githubusercontent.com/SubversionGames/HTL/main/Graphics/';
             const audioPath = '/';
-            const SHEETS_API_KEY = 'AIzaSyBLbJVMfP7vCU0ccKwVcwNBJPOlN8BAFvI';
             const SHEETS_ID = '1EN3FSORt1A0TKcHcnaz62CDF0rdGABVGG_2IuYEja7o';
             const FUNCTIONS_BASE = 'https://us-central1-hometowns-trivia-league.cloudfunctions.net';
-            // Reads the question sheet. It asks our own Cloud Function first (which holds the Google credentials
-            // privately); if that function can't be reached or answers with an error, it falls back to asking Google
-            // directly with the key above, so a hiccup in the function can never stop a game from loading.
+            // Reads the question sheet through our own Cloud Function, which holds the Google credentials privately.
             // Call with no arguments for the list of tabs, or with (tab, range) for the rows of one tab.
             const sheetsFetch = async (tab, range) => {
-                const viaFunction = tab === undefined
+                const url = tab === undefined
                     ? `${FUNCTIONS_BASE}/readSheet`
                     : `${FUNCTIONS_BASE}/readSheet?tab=${encodeURIComponent(tab)}&range=${encodeURIComponent(range)}`;
-                const direct = tab === undefined
-                    ? `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}?key=${SHEETS_API_KEY}`
-                    : `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(tab)}!${range}?key=${SHEETS_API_KEY}`;
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 20000);
                 try {
-                    const controller = new AbortController();
-                    const timer = setTimeout(() => controller.abort(), 10000);
-                    try {
-                        const response = await fetch(viaFunction, { signal: controller.signal });
-                        if (response.ok) {
-                            await response.clone().json(); // make sure it really is the sheet data, not some other page
-                            return response;
-                        }
-                    } finally {
-                        clearTimeout(timer);
-                    }
-                } catch (e) { /* function unreachable - use the direct request below */ }
-                return fetch(direct);
+                    return await fetch(url, { signal: controller.signal });
+                } finally {
+                    clearTimeout(timer);
+                }
             };
             const database = firebase.database();
             const displayRound = currentRound === 7 ? 'BONUS' : currentRound > 7 ? currentRound - 1 : currentRound;
@@ -3222,12 +3209,12 @@
             broadcastImplRef.current = broadcastGameStateImpl;
             
             const handleAdminLogin = async () => {
-                // Ask our Cloud Function whether the password is right. If it can't be reached (or errors),
-                // fall back to the old built-in check so logging in always works.
-                let isCorrect;
+                // The password is checked by our Cloud Function; it is not stored in this page.
+                let isCorrect = false;
+                let reachedServer = false;
                 try {
                     const controller = new AbortController();
-                    const timer = setTimeout(() => controller.abort(), 8000);
+                    const timer = setTimeout(() => controller.abort(), 15000);
                     try {
                         const response = await fetch(`${FUNCTIONS_BASE}/verifyAdmin`, {
                             method: 'POST',
@@ -3235,15 +3222,19 @@
                             body: JSON.stringify({ password: adminPassword }),
                             signal: controller.signal
                         });
-                        if (response.ok) {
+                        if (response.ok || response.status === 400) {
                             const result = await response.json();
-                            if (typeof result.ok === 'boolean') isCorrect = result.ok;
+                            reachedServer = true;
+                            isCorrect = result.ok === true;
                         }
                     } finally {
                         clearTimeout(timer);
                     }
-                } catch (e) { /* function unreachable - use the built-in check below */ }
-                if (isCorrect === undefined) isCorrect = (adminPassword === 'HaychTL3');
+                } catch (e) { /* handled below */ }
+                if (!reachedServer) {
+                    alert('Could not reach the login server. Check your internet connection and try again.');
+                    return;
+                }
                 if (isCorrect) {
                     setAdminAuthenticated(true);
                     setShowRoomSetup(true); // Show mode selection instead of admin modal
