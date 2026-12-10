@@ -9,6 +9,7 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;900&display=swap');
@@ -329,7 +330,7 @@
     <div id="root"></div>
     <!-- Small, faint "last updated" stamp for the Host / Main screens (hidden on the Stream screen). The text between
          the markers is rewritten every time an update is published. -->
-    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 10, 2026 1:03 PM PT<!--/VERSION--></div>
+    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 10, 2026 1:33 PM PT<!--/VERSION--></div>
 
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
@@ -1377,10 +1378,6 @@
                 } catch (e) { /* function unreachable - use the direct request below */ }
                 return fetch(direct);
             };
-            const firebaseConfig = {
-                databaseURL: "https://hometowns-trivia-league-default-rtdb.firebaseio.com/"
-            };
-            firebase.initializeApp(firebaseConfig);
             const database = firebase.database();
             const displayRound = currentRound === 7 ? 'BONUS' : currentRound > 7 ? currentRound - 1 : currentRound;
 
@@ -8132,7 +8129,33 @@
             );
         }
 
-        ReactDOM.createRoot(document.getElementById('root')).render(<ScaledCanvas />);
+        // Firebase is set up here, once, before anything is drawn. (The apiKey below is meant to be public;
+        // it only identifies the project. Access is controlled by the database rules, not by hiding it.)
+        firebase.initializeApp({
+            apiKey: "AIzaSyC6nNxapL8ZYro2PQCfmvJbuZ6vMD6b8oo",
+            authDomain: "hometowns-trivia-league.firebaseapp.com",
+            databaseURL: "https://hometowns-trivia-league-default-rtdb.firebaseio.com/",
+            projectId: "hometowns-trivia-league",
+            storageBucket: "hometowns-trivia-league.firebasestorage.app",
+            messagingSenderId: "571114366520",
+            appId: "1:571114366520:web:43998da0e9b6184b0e68cd"
+        });
+
+        // Quietly sign this browser in as an anonymous visitor BEFORE the app starts, so the database (once its
+        // rules require a sign-in) already recognises it. If sign-in is slow or fails, the app starts anyway
+        // after 3 seconds so a hiccup can never keep a game from loading.
+        const startApp = () => ReactDOM.createRoot(document.getElementById('root')).render(<ScaledCanvas />);
+        (async () => {
+            try {
+                await Promise.race([
+                    firebase.auth().signInAnonymously(),
+                    new Promise(resolve => setTimeout(resolve, 3000))
+                ]);
+            } catch (e) {
+                console.warn('Anonymous sign-in did not complete:', e && e.message);
+            }
+            startApp();
+        })();
     </script>
 </body>
 </html>
