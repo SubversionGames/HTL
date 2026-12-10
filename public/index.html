@@ -329,7 +329,7 @@
     <div id="root"></div>
     <!-- Small, faint "last updated" stamp for the Host / Main screens (hidden on the Stream screen). The text between
          the markers is rewritten every time an update is published. -->
-    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 8, 2026 3:25 PM PT<!--/VERSION--></div>
+    <div id="htl-version" style="position:fixed;right:10px;bottom:6px;z-index:2147483000;pointer-events:none;font:600 11px/1.2 Poppins,Arial,sans-serif;color:#fff;opacity:0.3;text-shadow:0 0 3px #000;letter-spacing:0.02em">Version Update: <!--VERSION-->Dec 10, 2026 12:49 PM PT<!--/VERSION--></div>
 
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
@@ -1548,20 +1548,20 @@
                                 
                                 if (gameState.selectedTeam1) setSelectedTeam1(gameState.selectedTeam1);
                                 if (gameState.selectedTeam2) setSelectedTeam2(gameState.selectedTeam2);
-                                setSelectedMatch(gameState.selectedMatch);
+                                setSelectedMatch(gameState.selectedMatch ?? null);
                                 setBonusType(gameState.bonusType);
                                 setTeam1Score(gameState.team1Score);
                                 setTeam2Score(gameState.team2Score);
                                 if (gameState.currentRound) setCurrentRound(gameState.currentRound);
                                 setCurrentQuestion(gameState.currentQuestion);
-                                setShowCategory(gameState.showCategory);
-                                setShowQuestion(gameState.showQuestion);
-                                setShowAnswer(gameState.showAnswer);
+                                setShowCategory(gameState.showCategory || false);
+                                setShowQuestion(gameState.showQuestion || false);
+                                setShowAnswer(gameState.showAnswer || false);
                                 setActiveTeam(gameState.activeTeam);
                                 setTeam1Time(gameState.team1Time);
                                 setTeam2Time(gameState.team2Time);
-                                setTimerRunning(gameState.timerRunning);
-                                setPowerupPhase(gameState.powerupPhase);
+                                setTimerRunning(gameState.timerRunning || false);
+                                setPowerupPhase(gameState.powerupPhase || false);
                                 setPowerupTimer(gameState.powerupTimer);
                                 setTeam1Powerups(gameState.team1Powerups);
                                 setTeam2Powerups(gameState.team2Powerups);
@@ -1571,20 +1571,20 @@
                                 setBonusScore1(gameState.bonusScore1);
                                 setBonusScore2(gameState.bonusScore2);
                                 setBonusQuestionIndex(gameState.bonusQuestionIndex);
-                                setShowBonusAnswer(gameState.showBonusAnswer);
+                                setShowBonusAnswer(gameState.showBonusAnswer || false);
                                 setShowDistances(gameState.showDistances || false);
                                 setTeam1Guess(gameState.team1Guess || '');
                                 setTeam2Guess(gameState.team2Guess || '');
-                                setTeam1GuessSubmitted(gameState.team1GuessSubmitted);
-                                setTeam2GuessSubmitted(gameState.team2GuessSubmitted);
-                                setShootoutBoardRevealed(gameState.shootoutBoardRevealed);
+                                setTeam1GuessSubmitted(gameState.team1GuessSubmitted || false);
+                                setTeam2GuessSubmitted(gameState.team2GuessSubmitted || false);
+                                setShootoutBoardRevealed(gameState.shootoutBoardRevealed || false);
                                 setShootoutBoxExpanded(gameState.shootoutBoxExpanded || false);
                                 setShootoutComplete(gameState.shootoutComplete || false);
                                 setShootoutRevealedAnswers(gameState.shootoutRevealedAnswers || []);
                                 setShootoutShuffledAnswers(gameState.shootoutShuffledAnswers || []);
                                 setShootoutTurnCount(gameState.shootoutTurnCount);
                                 setShootoutActiveTeam(gameState.shootoutActiveTeam);
-                                setShootoutSuddenDeath(gameState.shootoutSuddenDeath);
+                                setShootoutSuddenDeath(gameState.shootoutSuddenDeath || false);
                                 // Sync selected questions from Host so Stream shows same question
                                 if (gameState.selectedShootoutQuestion) setSelectedShootoutQuestion(gameState.selectedShootoutQuestion);
                                 if (gameState.selectedTieBreakerShootoutQuestion) setSelectedTieBreakerShootoutQuestion(gameState.selectedTieBreakerShootoutQuestion);
@@ -1605,10 +1605,10 @@
                                 if (gameState.tieBreakerBottomsUpQuestion) setTieBreakerBottomsUpQuestion(gameState.tieBreakerBottomsUpQuestion);
                                 if (gameState.closestToQuestions && gameState.closestToQuestions.length > 0) setClosestToQuestions(gameState.closestToQuestions);
                 if (gameState.closestToBase !== undefined) { setClosestToBase(gameState.closestToBase || 0); setClosestToConsumed(gameState.closestToConsumed || 0); }
-                                setIsTieBreaker(gameState.isTieBreaker);
-                                setTieBreakerType(gameState.tieBreakerType);
-                                setShowWinnerScreen(gameState.showWinnerScreen);
-                                setWinnerTeam(gameState.winnerTeam);
+                                setIsTieBreaker(gameState.isTieBreaker || false);
+                                setTieBreakerType(gameState.tieBreakerType ?? null);
+                                setShowWinnerScreen(gameState.showWinnerScreen || false);
+                                setWinnerTeam(gameState.winnerTeam ?? null);
                                 setShowImageOverlay(gameState.showImageOverlay || false);
                                 setCurrentImageUrl(gameState.currentImageUrl || null);
                                 setTimersExpanded(gameState.timersExpanded || false);
@@ -1986,15 +1986,28 @@
                     sheetTabsRef.current = { matchTabs, closestToTab, shootoutTab, bottomsUpTab };
 
                     // --- LOAD MATCH TABS ---
+                    // Ask Google for every tab at the same time (they used to be asked for one after another).
+                    // Each request is "settled" so a failure is held and only raised below, in the original order,
+                    // after the tabs before it have been applied - exactly like the one-at-a-time version behaved.
+                    const fetchRows = async (tab, range) => {
+                        const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(tab)}!${range}?key=${SHEETS_API_KEY}`);
+                        const data = await response.json();
+                        return data.values || [];
+                    };
+                    const settle = (promise) => promise.then(value => ({ value }), error => ({ error }));
+                    const take = (result) => { if (result.error) throw result.error; return result.value; };
+                    const matchJobs = matchTabs.map(tab => settle(fetchRows(tab, 'A2:F25')));
+                    const closestToJob = hasClosestTo ? settle(fetchRows(closestToTab, 'A2:C1000')) : null;
+                    const shootoutJob = hasShootout ? settle(fetchRows(shootoutTab, 'A1:Z200')) : null;
+                    const bottomsUpJob = hasBottomsUp ? settle(fetchRows(bottomsUpTab, 'A1:Z200')) : null;
+
                     const loadedMatches = [];
                     
-                    for (const tabName of matchTabs) {
+                    for (let tabIndex = 0; tabIndex < matchTabs.length; tabIndex++) {
+                        const tabName = matchTabs[tabIndex];
                         const matchName = tabName.substring(5).trim(); // Remove "MATCH" prefix
                         
-                        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(tabName)}!A2:F25?key=${SHEETS_API_KEY}`;
-                        const response = await fetch(url);
-                        const data = await response.json();
-                        const rows = data.values || [];
+                        const rows = take(await matchJobs[tabIndex]);
                         
                         // Parse rows into rounds (rules live in parseMatchRows, near the top of the file)
                         const rounds = parseMatchRows(rows);
@@ -2010,10 +2023,7 @@
                     
                     // --- LOAD CLOSEST TO TAB ---
                     if (hasClosestTo) {
-                        const ctUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(closestToTab)}!A2:C1000?key=${SHEETS_API_KEY}`;
-                        const ctResponse = await fetch(ctUrl);
-                        const ctData = await ctResponse.json();
-                        const ctRows = ctData.values || [];
+                        const ctRows = take(await closestToJob);
                         
                         // Skip Row 1 (labels), load all questions (rules live in parseClosestToRows)
                         const questions = parseClosestToRows(ctRows);
@@ -2025,10 +2035,7 @@
                     
                     // --- LOAD SHOOTOUT TAB ---
                     if (hasShootout) {
-                        const soUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(shootoutTab)}!A1:Z200?key=${SHEETS_API_KEY}`;
-                        const soResponse = await fetch(soUrl);
-                        const soData = await soResponse.json();
-                        const soRows = soData.values || [];
+                        const soRows = take(await shootoutJob);
                         
                         if (soRows.length > 0) {
                             // Rules live in parseShootoutRows (near the top of the file)
@@ -2038,10 +2045,7 @@
 
                     // --- LOAD BOTTOMS UP TAB ---
                     if (hasBottomsUp) {
-                        const buUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(bottomsUpTab)}!A1:Z200?key=${SHEETS_API_KEY}`;
-                        const buResponse = await fetch(buUrl);
-                        const buData = await buResponse.json();
-                        const buRows = buData.values || [];
+                        const buRows = take(await bottomsUpJob);
                         
                         if (buRows.length > 0) {
                             // Rules (tied answers split on ";", second lines, point values) live in
